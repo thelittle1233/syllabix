@@ -1,0 +1,6 @@
+{
+  "name": "SyllabIX",
+  "description": "OAVS Class IX Smart Syllabus Tracker (2026–27) for English, Odia, Mathematics, Science, Social Science, and Information Technology.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
