@@ -6,9 +6,47 @@
     font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, -apple-system, sans-serif;
   }
 
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
   body {
     transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
       color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  ::selection {
+    background-color: #c7d2fe;
+    color: #1e1b4b;
+  }
+
+  .dark ::selection {
+    background-color: #4338ca;
+    color: #eef2ff;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .dark * {
+    scrollbar-color: #334155 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 999px;
+  }
+
+  .dark *::-webkit-scrollbar-thumb {
+    background-color: #334155;
   }
 }
 
@@ -23,6 +61,125 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------
+   App background: a soft mesh that keeps the flat card surfaces readable.
+--------------------------------------------------------------------------- */
+.app-bg {
+  background-color: #f4f6fb;
+  background-image:
+    radial-gradient(60rem 40rem at 10% -12%, rgba(99, 102, 241, 0.14), transparent 62%),
+    radial-gradient(50rem 34rem at 96% -4%, rgba(236, 72, 153, 0.09), transparent 58%),
+    radial-gradient(46rem 32rem at 48% 112%, rgba(16, 185, 129, 0.09), transparent 62%);
+  background-attachment: fixed;
+}
+
+.dark.app-bg,
+.dark .app-bg {
+  background-color: #070c16;
+  background-image:
+    radial-gradient(60rem 40rem at 8% -12%, rgba(79, 70, 229, 0.32), transparent 62%),
+    radial-gradient(52rem 36rem at 100% -6%, rgba(168, 85, 247, 0.2), transparent 58%),
+    radial-gradient(46rem 32rem at 50% 112%, rgba(14, 165, 233, 0.14), transparent 62%);
+}
+
+/* Card surface used across the app. */
+.surface {
+  border-radius: 1.1rem;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 18px 40px -30px rgba(15, 23, 42, 0.4);
+}
+
+.dark .surface {
+  border-color: rgba(30, 41, 59, 0.9);
+  background-color: rgba(15, 23, 42, 0.82);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 18px 44px -28px rgba(0, 0, 0, 0.9);
+}
+
+.surface-hover {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(165, 180, 252, 0.9);
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 24px 48px -28px rgba(79, 70, 229, 0.4);
+}
+
+.dark .surface-hover:hover {
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.5),
+    0 24px 48px -26px rgba(0, 0, 0, 0.9);
+}
+
+/* Now-playing equalizer bars. */
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  width: 14px;
+}
+
+.eq span {
+  width: 2px;
+  flex: 1;
+  border-radius: 999px;
+  background-color: currentColor;
+  transform-origin: bottom;
+  animation: eq-bounce 1.1s ease-in-out infinite;
+}
+
+.eq span:nth-child(2) {
+  animation-delay: 0.16s;
+  animation-duration: 0.95s;
+}
+
+.eq span:nth-child(3) {
+  animation-delay: 0.32s;
+  animation-duration: 1.25s;
+}
+
+.eq span:nth-child(4) {
+  animation-delay: 0.48s;
+  animation-duration: 1.05s;
+}
+
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

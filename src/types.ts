@@ -2,13 +2,28 @@ export type ExamId = 'UT-1' | 'UT-2' | 'Half-Yearly' | 'UT-3' | 'UT-4' | 'Annual
 
 export type SubjectId = 'english' | 'odia' | 'maths' | 'science' | 'social' | 'it';
 
-export type ActiveView = 'dashboard' | 'exams' | 'revision' | SubjectId;
+export type ActiveView = 'dashboard' | 'exams' | 'revision' | 'notes' | SubjectId;
 
 export type GroupMode = 'section' | 'exam';
 
 export type StatusFilter = 'all' | 'pending' | 'done';
 
 export type ThemeMode = 'light' | 'dark';
+
+export type MusicTrackId = 'focus' | 'lofi' | 'rain' | 'ocean' | 'night' | 'noise';
+
+export interface MusicSettings {
+  enabled: boolean;
+  track: MusicTrackId;
+  volume: number;
+}
+
+export interface NotesState {
+  /** Chapter id -> freeform note text */
+  chapter: Record<string, string>;
+  /** Subject id -> freeform note text */
+  subject: Record<string, string>;
+}
 
 export interface ExamScheduleItem {
   id: ExamId;
@@ -52,6 +67,8 @@ export interface PersistedState {
   revision: Record<string, boolean>;
   bonusDone: Record<string, boolean>;
   theme: ThemeMode;
+  notes: NotesState;
+  music: MusicSettings;
 }
 
 export interface ProgressStats {

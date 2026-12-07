@@ -2,6 +2,8 @@ import { ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Moon, Sun } from 'lucide-react';
 import { DashboardView } from './components/DashboardView';
 import { ExamReadinessView } from './components/ExamReadinessView';
+import { FocusMusicChip } from './components/FocusMusicPanel';
+import { NotesView } from './components/NotesView';
 import { ResetModal } from './components/ResetModal';
 import { RevisionView } from './components/RevisionView';
 import { Sidebar } from './components/Sidebar';
@@ -11,25 +13,74 @@ import {
   ActiveView,
   ExamId,
   GroupMode,
+  MusicSettings,
+  MusicTrackId,
+  NotesState,
   PersistedState,
   StatusFilter,
   SubjectId,
   ThemeMode,
 } from './types';
+import { MUSIC_TRACKS } from './utils/audio';
 import { getSubjectStats } from './utils/stats';
 
 const STORAGE_KEY = 'syllabix_oavs_ix_2026_v1';
+
+const DEFAULT_MUSIC: MusicSettings = { enabled: false, track: 'focus', volume: 0.55 };
+const DEFAULT_NOTES: NotesState = { chapter: {}, subject: {} };
+
+const VIEW_META: Record<ActiveView, { eyebrow: string; title: string }> = {
+  dashboard: { eyebrow: 'Overview', title: 'Dashboard' },
+  exams: { eyebrow: 'Overview', title: 'Exam Readiness' },
+  revision: { eyebrow: 'Overview', title: 'Revision List' },
+  notes: { eyebrow: 'Overview', title: 'My Notes' },
+  english: { eyebrow: 'Subject', title: 'English' },
+  odia: { eyebrow: 'Subject', title: 'Odia' },
+  maths: { eyebrow: 'Subject', title: 'Mathematics' },
+  science: { eyebrow: 'Subject', title: 'Science' },
+  social: { eyebrow: 'Subject', title: 'Social Science' },
+  it: { eyebrow: 'Subject', title: 'Information Technology' },
+};
+
+function isMusicTrack(value: unknown): value is MusicTrackId {
+  return typeof value === 'string' && MUSIC_TRACKS.some((track) => track.id === value);
+}
+
+function readStringRecord(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object') return {};
+  const result: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === 'string' && entry.length > 0) {
+      result[key] = entry;
+    }
+  }
+  return result;
+}
 
 function readPersistedState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      const music = parsed.music ?? DEFAULT_MUSIC;
+      const notes = parsed.notes;
       return {
         completed: parsed.completed && typeof parsed.completed === 'object' ? parsed.completed : {},
         revision: parsed.revision && typeof parsed.revision === 'object' ? parsed.revision : {},
         bonusDone: parsed.bonusDone && typeof parsed.bonusDone === 'object' ? parsed.bonusDone : {},
         theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        notes: {
+          chapter: readStringRecord(notes?.chapter),
+          subject: readStringRecord(notes?.subject),
+        },
+        music: {
+          enabled: music.enabled === true,
+          track: isMusicTrack(music.track) ? music.track : DEFAULT_MUSIC.track,
+          volume:
+            typeof music.volume === 'number' && Number.isFinite(music.volume)
+              ? Math.min(1, Math.max(0, music.volume))
+              : DEFAULT_MUSIC.volume,
+        },
       };
     }
   } catch {
@@ -40,6 +91,8 @@ function readPersistedState(): PersistedState {
     revision: {},
     bonusDone: {},
     theme: 'light',
+    notes: DEFAULT_NOTES,
+    music: DEFAULT_MUSIC,
   };
 }
 
@@ -52,6 +105,8 @@ export default function App() {
   const [completed, setCompleted] = useState<Record<string, boolean>>(initial.current.completed);
   const [revision, setRevision] = useState<Record<string, boolean>>(initial.current.revision);
   const [bonusDone, setBonusDone] = useState<Record<string, boolean>>(initial.current.bonusDone);
+  const [notes, setNotes] = useState<NotesState>(initial.current.notes);
+  const [music, setMusic] = useState<MusicSettings>(initial.current.music);
   const [theme, setTheme] = useState<ThemeMode>(initial.current.theme);
 
   const [activeView, setActiveView] = useState<ActiveView>('dashboard');
@@ -93,7 +148,7 @@ export default function App() {
     }
   }, [theme]);
 
-  // Persist user progress automatically to localStorage
+  // Persist progress, notes, music preference and theme automatically
   useEffect(() => {
     try {
       const payload: PersistedState = {
@@ -101,12 +156,14 @@ export default function App() {
         revision,
         bonusDone,
         theme,
+        notes,
+        music,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [completed, revision, bonusDone, theme]);
+  }, [completed, revision, bonusDone, theme, notes, music]);
 
   useEffect(() => {
     return () => {
@@ -212,6 +269,34 @@ export default function App() {
     });
   }, []);
 
+  const handleSetChapterNote = useCallback((chapterId: string, text: string) => {
+    setNotes((prev) => {
+      const chapter = { ...prev.chapter };
+      if (text.length === 0) {
+        delete chapter[chapterId];
+      } else {
+        chapter[chapterId] = text;
+      }
+      return { ...prev, chapter };
+    });
+  }, []);
+
+  const handleSetSubjectNote = useCallback((subjectId: SubjectId, text: string) => {
+    setNotes((prev) => {
+      const subject = { ...prev.subject };
+      if (text.length === 0) {
+        delete subject[subjectId];
+      } else {
+        subject[subjectId] = text;
+      }
+      return { ...prev, subject };
+    });
+  }, []);
+
+  const handleUpdateMusic = useCallback((patch: Partial<MusicSettings>) => {
+    setMusic((prev) => ({ ...prev, ...patch }));
+  }, []);
+
   const handleToggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
@@ -222,6 +307,8 @@ export default function App() {
       revision,
       bonusDone,
       theme,
+      notes,
+      music,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -231,7 +318,7 @@ export default function App() {
     link.click();
     URL.revokeObjectURL(url);
     showToast('Backup file downloaded');
-  }, [completed, revision, bonusDone, theme, showToast]);
+  }, [completed, revision, bonusDone, theme, notes, music, showToast]);
 
   const handleImportChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -251,10 +338,26 @@ export default function App() {
           setBonusDone(
             parsed.bonusDone && typeof parsed.bonusDone === 'object' ? parsed.bonusDone : {}
           );
+          if (parsed.notes) {
+            setNotes({
+              chapter: readStringRecord(parsed.notes.chapter),
+              subject: readStringRecord(parsed.notes.subject),
+            });
+          }
+          if (parsed.music) {
+            setMusic({
+              enabled: parsed.music.enabled === true,
+              track: isMusicTrack(parsed.music.track) ? parsed.music.track : DEFAULT_MUSIC.track,
+              volume:
+                typeof parsed.music.volume === 'number'
+                  ? Math.min(1, Math.max(0, parsed.music.volume))
+                  : DEFAULT_MUSIC.volume,
+            });
+          }
           if (parsed.theme === 'dark' || parsed.theme === 'light') {
             setTheme(parsed.theme);
           }
-          showToast('Progress restored from backup');
+          showToast('Progress and notes restored from backup');
         } catch {
           showToast('Invalid JSON backup file');
         }
@@ -274,16 +377,17 @@ export default function App() {
   }, [showToast]);
 
   const activeSubject = SYLLABUS.find((s) => s.id === activeView);
+  const viewMeta = VIEW_META[activeView];
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-slate-900 dark:bg-[#0b111e] dark:text-slate-100">
-      {/* Compact Mobile Header (56px, well within 15% mobile sticky cap) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm dark:border-slate-800 dark:bg-[#0f172a]/95 lg:hidden">
+    <div className="app-bg min-h-screen text-slate-900 dark:text-slate-100">
+      {/* Mobile header */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0b1220]/85 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Open navigation menu"
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
           <Menu className="h-5 w-5" />
         </button>
@@ -291,19 +395,25 @@ export default function App() {
         <button
           type="button"
           onClick={() => handleNavigate('dashboard')}
-          className="text-base font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0"
+          className="flex shrink-0 items-center gap-2 text-base font-extrabold tracking-tight text-slate-900 dark:text-slate-50"
         >
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500 to-violet-700 text-[10px] font-extrabold text-white">
+            IX
+          </span>
           SyllabIX
         </button>
 
-        <button
-          type="button"
-          onClick={handleToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <FocusMusicChip music={music} onChange={handleUpdateMusic} />
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
       </header>
 
       <div className="flex min-h-screen">
@@ -311,11 +421,14 @@ export default function App() {
           activeView={activeView}
           completed={completed}
           revision={revision}
+          notes={notes}
+          music={music}
           theme={theme}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
           onNavigate={handleNavigate}
           onToggleTheme={handleToggleTheme}
+          onUpdateMusic={handleUpdateMusic}
           onExport={handleExport}
           onImportClick={() => importInputRef.current?.click()}
           onRequestReset={() => {
@@ -324,16 +437,44 @@ export default function App() {
           }}
         />
 
-        <main className="w-full flex-1 lg:pl-[268px]">
-          <div className="mx-auto max-w-[1160px] px-4 py-6 sm:px-8 sm:py-8 lg:py-10">
+        <main className="w-full flex-1 lg:pl-[272px]">
+          {/* Desktop top bar */}
+          <header className="sticky top-0 z-30 hidden h-16 items-center justify-between border-b border-slate-200/70 bg-white/70 px-8 backdrop-blur-xl dark:border-slate-800/70 dark:bg-[#0b1220]/70 lg:flex">
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                {viewMeta.eyebrow}
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+                /
+              </span>
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                {viewMeta.title}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <FocusMusicChip music={music} onChange={handleUpdateMusic} />
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
+          </header>
+
+          <div className="mx-auto max-w-[1180px] px-4 py-6 sm:px-8 sm:py-8 lg:py-10">
             {activeView === 'dashboard' && (
               <DashboardView
                 completed={completed}
                 revision={revision}
-                theme={theme}
+                notes={notes}
                 onSelectSubject={(id) => handleNavigate(id)}
                 onOpenExam={handleOpenExam}
                 onOpenRevision={() => handleNavigate('revision')}
+                onOpenNotes={() => handleNavigate('notes')}
                 onToggleChapter={handleToggleChapter}
                 onToggleRevision={handleToggleRevision}
               />
@@ -364,12 +505,23 @@ export default function App() {
               />
             )}
 
+            {activeView === 'notes' && (
+              <NotesView
+                notes={notes}
+                onSetChapterNote={handleSetChapterNote}
+                onSetSubjectNote={handleSetSubjectNote}
+                onSelectSubject={(id) => handleNavigate(id)}
+                onGoDashboard={() => handleNavigate('dashboard')}
+              />
+            )}
+
             {activeSubject && (
               <SubjectView
                 subject={activeSubject}
                 completed={completed}
                 revision={revision}
                 bonusDone={bonusDone}
+                notes={notes}
                 collapsed={collapsed}
                 groupMode={groupMode}
                 statusFilter={statusFilter}
@@ -386,6 +538,8 @@ export default function App() {
                 onToggleGroupCollapse={handleToggleGroupCollapse}
                 onToggleWholeGroup={handleToggleWholeGroup}
                 onToggleBonus={handleToggleBonus}
+                onSetChapterNote={handleSetChapterNote}
+                onSetSubjectNote={handleSetSubjectNote}
               />
             )}
           </div>
@@ -401,18 +555,17 @@ export default function App() {
         className="hidden"
       />
 
-      {/* Inline Reset Confirmation Modal */}
       <ResetModal
         open={resetModalOpen}
         onCancel={() => setResetModalOpen(false)}
         onConfirm={handleConfirmReset}
       />
 
-      {/* Subtle Toast Notification */}
+      {/* Toast */}
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed bottom-5 right-5 z-50 rounded-xl border border-slate-700/60 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg transition-all duration-200 dark:border-slate-700 dark:bg-slate-800 ${
+        className={`pointer-events-none fixed bottom-5 right-5 z-50 rounded-xl border border-slate-700/60 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-white shadow-xl transition-all duration-200 dark:border-slate-700 dark:bg-slate-800/95 ${
           toastMsg ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
         }`}
       >
